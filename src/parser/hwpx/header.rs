@@ -1116,15 +1116,14 @@ fn parse_para_shape_child(
                         ps.break_latin_word = Some(attr_str(&attr));
                     }
                     b"breakNonLatinWord" => {
-                        // HWP5 ParaShape attr1 bit 7: non-Latin line-break unit.
+                        // HWP5 ParaShape attr1 bit 7: 한글 줄 나눔 단위 (0=어절, 1=글자).
                         //
-                        // Do not force this bit globally. Some Hancom-exported
-                        // HWPX paraPr records require it (for example master-page
-                        // page-number AutoNumber paragraphs), while other records
-                        // explicitly do not. Preserve the HWPX contract only when
-                        // the attribute says so.
+                        // OWPML 이름 그대로 읽는다: BREAK_WORD = 어절 안에서도 끊는다(글자, bit7=1),
+                        // KEEP_WORD = 어절을 지킨다(어절, bit7=0). 레거시 출력(UbiReport PDF)이 이
+                        // 의미로 줄을 나눈다: BREAK_WORD 문단은 줄이 차면 "추/천을", "신청하오/니"처럼
+                        // 어절 가운데서 끊는다. 직렬화(write_para_pr)가 같은 매핑으로 되돌려 쓴다.
                         let value = attr_str(&attr);
-                        if value == "KEEP_WORD" {
+                        if value == "BREAK_WORD" {
                             ps.attr1 |= 1 << 7;
                         } else {
                             ps.attr1 &= !(1 << 7);
@@ -2821,8 +2820,9 @@ mod tests {
         let (doc_info, _) = parse_hwpx_header(xml).unwrap();
 
         // paraPr id="1"/"2" → index 1/2 (index 0 은 정의되지 않아 default).
-        assert_eq!(doc_info.para_shapes[1].attr1 & (1 << 7), 1 << 7);
-        assert_eq!(doc_info.para_shapes[2].attr1 & (1 << 7), 0);
+        // KEEP_WORD = 어절(bit7=0), BREAK_WORD = 글자(bit7=1)
+        assert_eq!(doc_info.para_shapes[1].attr1 & (1 << 7), 0);
+        assert_eq!(doc_info.para_shapes[2].attr1 & (1 << 7), 1 << 7);
         assert_eq!(
             doc_info.para_shapes[1].break_latin_word.as_deref(),
             Some("KEEP_WORD")

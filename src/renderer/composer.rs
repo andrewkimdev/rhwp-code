@@ -1896,11 +1896,9 @@ pub fn recompose_for_cell_width(
     // [Task #1042 Stage 6a] multi-line 지원 — compose_lines fallback 의 CHARS_PER_LINE=45
     // heuristic 결과가 cell width 와 일치 안 할 수 있음. lines 의 runs 를 합쳐서
     // cell width 기반 re-split.
-    // [#2169] 줄나눔 기준 '글자' 문단은 글자 단위 분할. 통제 사다리 실측:
-    // 한글은 breakNonLatinWord=KEEP_WORD(bit7=1)를 **글자 채움**으로,
-    // BREAK_WORD(bit7=0)를 **어절 유지**로 렌더 — 코드 규약(1=어절)과 정반대
-    // (kbu_ladder.hwpx: KEEP_WORD 2줄/BREAK_WORD 3줄; 80168 r10 "또/는" 분리).
-    // 본문 라인브레이커의 광역 반전은 별도 과제 — 셀 재래핑만 우선 정합.
+    // [#2169] 줄나눔 기준 '글자'(bit7=1) 문단은 글자 단위 분할. HWPX 의
+    // breakNonLatinWord=BREAK_WORD 가 bit7=1, KEEP_WORD 가 bit7=0 이다
+    // (파서 parse_para_shape_child 참조).
     // [정식화 보류] 글자 채움은 kbu 단독 조건으로는 문서별 실동작 차(21761835
     // -82.9 과소, recount WOR5)를 설명 못해 실험 브랜치에 보존 — 조건 정밀화
     // 후 재적용 (#2169 stage9~10).

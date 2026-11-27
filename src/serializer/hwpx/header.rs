@@ -1159,11 +1159,11 @@ fn write_para_pr<W: Write>(
     // BASELINE, breakNonLatinWord=BREAK_WORD → KEEP_WORD). 이제 보존 비트에서
     // 역매핑한다. (breakLatinWord/lineWrap 은 파서가 아직 미수집 → 상수 유지.)
     let vertical = vertical_alignment_str((ps.attr1 >> 20) & 0x03);
-    // attr1 bit7: KEEP_WORD=1, BREAK_WORD=0 (parse_para_shape_child 와 정합).
+    // attr1 bit7 (0=어절, 1=글자): BREAK_WORD=1, KEEP_WORD=0 (parse_para_shape_child 와 정합).
     let break_non_latin = if (ps.attr1 >> 7) & 1 == 1 {
-        "KEEP_WORD"
-    } else {
         "BREAK_WORD"
+    } else {
+        "KEEP_WORD"
     };
     // [#1986] breakLatinWord 는 IR 원문 보존값(없으면 KEEP_WORD 기본).
     let break_latin = ps.break_latin_word.as_deref().unwrap_or("KEEP_WORD");
@@ -2124,7 +2124,7 @@ mod tests {
         let mut ps = ParaShape::default();
         ps.break_latin_word = Some("HYPHENATION".to_string());
         ps.attr1 = (2 << 20) // vertical = CENTER
-            & !(1 << 7); // breakNonLatinWord = BREAK_WORD (bit7=0)
+            | (1 << 7); // breakNonLatinWord = BREAK_WORD (bit7=1, 글자)
         ps.attr2 = (1 << 5) // widowOrphan = 1
             | (1 << 8); // pageBreakBefore = 1
 
