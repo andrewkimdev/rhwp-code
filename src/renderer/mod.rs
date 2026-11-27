@@ -496,6 +496,54 @@ pub enum StrokeDash {
     DashDotDot,
 }
 
+impl StrokeDash {
+    /// SVG `stroke-dasharray`(+ `stroke-dashoffset`) 속성 문자열 (앞 공백 포함, 실선이면 빈 문자열).
+    ///
+    /// `Dot` 은 HWPX `DASH`(HWP5 선 코드 3) 테두리가 오는 값이다. 레거시 출력(UbiReport PDF)은 이 선을
+    /// `[1 1 1] 2 d`, 선 굵기 0.5pt, 사각 끝모양(`2 J`)으로 그린다. 사각 끝모양이 대시 양끝을 0.25pt씩
+    /// 늘리므로 실제 잉크는 1.5pt 선 + 0.5pt 틈이고, 첫 대시는 선 시작보다 0.25pt 앞에서 시작한다.
+    /// 끝모양 없는(butt) SVG 선에서 같은 잉크가 나오도록 px(1pt = 4/3px)로 2 / 0.6667, offset 0.3333 을 쓴다.
+    pub(crate) fn svg_dash_attrs(self) -> &'static str {
+        match self {
+            StrokeDash::Solid => "",
+            StrokeDash::Dash => " stroke-dasharray=\"6 3\"",
+            StrokeDash::Dot => " stroke-dasharray=\"2 0.6667\" stroke-dashoffset=\"0.3333\"",
+            StrokeDash::DashDot => " stroke-dasharray=\"6 3 2 3\"",
+            StrokeDash::DashDotDot => " stroke-dasharray=\"6 3 2 3 2 3\"",
+        }
+    }
+}
+
+#[cfg(test)]
+mod stroke_dash_tests {
+    use super::StrokeDash;
+
+    /// HWPX `DASH` 테두리(`Dot`)의 잉크가 레거시 PDF(`[1 1 1] 2 d`, 0.5pt, 사각 끝모양)와 같아야 한다:
+    /// 1.5pt 선 + 0.5pt 틈, 첫 선은 선 시작 0.25pt 앞에서 시작.
+    #[test]
+    fn dot_dash_ink_matches_legacy_pdf_pattern() {
+        let attrs = StrokeDash::Dot.svg_dash_attrs();
+        assert_eq!(attrs, " stroke-dasharray=\"2 0.6667\" stroke-dashoffset=\"0.3333\"");
+        let px_to_pt: f64 = 0.75;
+        let (dash, gap, offset) = (2.0 * px_to_pt, 0.6667 * px_to_pt, 0.3333 * px_to_pt);
+        let legacy_cap: f64 = 0.5 / 2.0; // 사각 끝모양이 대시 양끝에 더하는 길이
+        assert!((dash - (1.0 + 2.0 * legacy_cap)).abs() < 1e-3);
+        assert!((gap - (1.0 - 2.0 * legacy_cap)).abs() < 1e-3);
+        assert!((offset - legacy_cap).abs() < 1e-3);
+    }
+
+    #[test]
+    fn solid_has_no_dash_attrs_and_other_patterns_are_unchanged() {
+        assert_eq!(StrokeDash::Solid.svg_dash_attrs(), "");
+        assert_eq!(StrokeDash::Dash.svg_dash_attrs(), " stroke-dasharray=\"6 3\"");
+        assert_eq!(StrokeDash::DashDot.svg_dash_attrs(), " stroke-dasharray=\"6 3 2 3\"");
+        assert_eq!(
+            StrokeDash::DashDotDot.svg_dash_attrs(),
+            " stroke-dasharray=\"6 3 2 3 2 3\""
+        );
+    }
+}
+
 /// 선 렌더링 종류 (이중선/삼중선)
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
 pub enum LineRenderType {
