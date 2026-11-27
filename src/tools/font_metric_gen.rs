@@ -392,9 +392,26 @@ fn compress_hangul(
         return None;
     }
 
-    // 모든 음절이 동일한 폭인지 확인 (type:0)
-    let first_w = syllable_widths[0].1;
-    if syllable_widths.iter().all(|&(_, w)| w == first_w) {
+    // 모든 음절이 동일한 폭인지 확인 (type:0).
+    // 고정폭 한글 폰트에 폭이 다른 음절이 몇 개(0.1% 이하) 섞여 있으면 그것도 type:0(최빈 폭)으로
+    // 둔다. 자모 축 평균 그룹핑은 외톨이 음절 하나를 그룹 전체의 평균으로 번지게 해
+    // (KTNET Gulim: 11171자 1000, U+BA78 하나 996 → 그룹 0 전체 999) 정상 음절의 폭을 틀리게 한다.
+    let mut counts: HashMap<u16, usize> = HashMap::new();
+    for &(_, w) in &syllable_widths {
+        *counts.entry(w).or_insert(0) += 1;
+    }
+    let (mode_w, mode_n) = counts
+        .iter()
+        .max_by_key(|&(w, n)| (*n, *w))
+        .map(|(w, n)| (*w, *n))
+        .expect("syllable widths not empty");
+    let outliers = syllable_widths.len() - mode_n;
+    if outliers * 1000 <= syllable_widths.len() {
+        let max_error = syllable_widths
+            .iter()
+            .map(|&(_, w)| (w as i32 - mode_w as i32).unsigned_abs() as u16)
+            .max()
+            .unwrap_or(0);
         return Some(HangulCompressed {
             cho_groups: 1,
             jung_groups: 1,
@@ -402,8 +419,8 @@ fn compress_hangul(
             cho_map: [0; 19],
             jung_map: [0; 21],
             jong_map: [0; 28],
-            widths: vec![first_w],
-            max_error: 0,
+            widths: vec![mode_w],
+            max_error,
             avg_error: 0.0,
         });
     }

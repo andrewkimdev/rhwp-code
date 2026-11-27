@@ -1553,6 +1553,27 @@ pub(crate) fn vertical_substitute_char(c: char) -> Option<char> {
 mod tests {
     use super::*;
 
+    /// KTNET Gulim(엔진 번들 폰트, GulimChe 와 같은 반각/전각 고정폭)은 메트릭 DB 에 있어야 한다.
+    /// 없으면 휴리스틱 폴백이 `·` 를 0.3em 으로 재서 레이아웃이 좁아지고, SVG `textLength` 가 전각
+    /// 글리프를 그 폭으로 눌러 `X·Y` 가 `X· Y` 처럼 그려졌다. 폭은 폰트 hmtx 값 그대로여야 한다.
+    #[test]
+    fn ktnet_gulim_uses_font_advances() {
+        for bold in [false, true] {
+            let style = TextStyle {
+                font_family: "KTNET Gulim".to_string(),
+                font_size: 1000.0,
+                bold,
+                ..Default::default()
+            };
+            assert!(font_family_has_metrics("KTNET Gulim", bold, false));
+            assert_eq!(estimate_text_width_unrounded("·", &style), 1000.0);
+            assert_eq!(
+                compute_char_positions("X·Y가,.", &style),
+                vec![0.0, 500.0, 1500.0, 2000.0, 3000.0, 3500.0, 4000.0]
+            );
+        }
+    }
+
     #[test]
     fn issue_4442_noto_sans_kr_regular_ascii_shared_width_uses_tracked_advances() {
         let style = TextStyle {
